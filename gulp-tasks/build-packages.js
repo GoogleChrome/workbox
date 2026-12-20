@@ -20,6 +20,7 @@ const {build_window_packages} = require('./build-window-packages');
 const {transpile_typescript} = require('./transpile-typescript');
 const constants = require('./utils/constants');
 const packageRunner = require('./utils/package-runner');
+const versionModule = require('./utils/version-module');
 
 async function cleanPackage(packagePath) {
   // Delete generated files from the the TypeScript transpile.
@@ -60,9 +61,14 @@ function cleanSequence() {
 module.exports = {
   build_packages_clean: cleanSequence(),
   build_packages: series(
+    // Generate _version.ts before transpiling so _version.js matches package.json.
+    parallel(
+      packageRunner('build_packages_version_module', 'sw', versionModule),
+      packageRunner('build_packages_version_module', 'window', versionModule),
+    ),
+    transpile_typescript,
     // This needs to be a series, not in parallel, so that there isn't a
     // race condition with the terser nameCache.
-    transpile_typescript,
     series(build_sw_packages, build_window_packages),
     parallel(build_node_packages, build_node_ts_packages),
   ),
